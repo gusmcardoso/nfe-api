@@ -33,6 +33,16 @@ A API responde em <http://localhost:8095/up>.
 
 O worker carrega o código uma vez só. Depois de mudar um job, rode `docker compose restart worker`.
 
+## Qualidade
+
+```bash
+docker compose exec app composer qualidade
+```
+
+Roda o Pint (formatação), o Larastan (tipos, nível 6) e o Pest (testes). Para corrigir a formatação, use `composer formatar`.
+
+Os testes usam o banco `nfe_testes`, separado do de desenvolvimento. O Postgres cria esse banco quando o volume é novo.
+
 ## Etapas
 
 - [ ] Base: Docker, Laravel e CI
