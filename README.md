@@ -6,6 +6,33 @@ API em PHP e Laravel para emitir NF-e pela SEFAZ, com fila, idempotência e recu
 
 **Situação:** em construção.
 
+## Como rodar
+
+Precisa só de Docker. Antes, copie o modelo e defina um valor para `DB_PASSWORD`:
+
+```bash
+cp .env.example .env
+```
+
+```bash
+docker compose run --rm app composer install
+docker compose run --rm app php artisan key:generate
+docker compose up -d
+docker compose exec app php artisan migrate
+```
+
+A API responde em <http://localhost:8095/up>.
+
+| Serviço | Papel |
+|---|---|
+| `nginx` | Única porta aberta (8095, só nesta máquina) |
+| `app` | PHP-FPM: atende as requisições HTTP |
+| `worker` | Processa a fila; único com acesso ao certificado |
+| `postgres` | Dados |
+| `redis` | Fila e cache |
+
+O worker carrega o código uma vez só. Depois de mudar um job, rode `docker compose restart worker`.
+
 ## Etapas
 
 - [ ] Base: Docker, Laravel e CI

@@ -1,0 +1,74 @@
+name: nfe-api
+
+# O que a API e o worker têm em comum: mesma imagem, mesmo código.
+x-php: &php
+    image: nfe-api:dev
+    build:
+        context: .
+        dockerfile: docker/php/Dockerfile
+        target: dev
+    depends_on:
+        postgres:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+
+services:
+    # Única porta aberta, e só para esta máquina.
+    nginx:
+        image: nginxinc/nginx-unprivileged:1.31-alpine
+        ports:
+            - "127.0.0.1:8095:8080"
+        volumes:
+            - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+            - ./public:/var/www/html/public:ro
+        depends_on:
+            - app
+
+    # Recebe as requisições HTTP. Não tem acesso ao certificado.
+    app:
+        <<: *php
+        volumes:
+            - .:/var/www/html
+
+    # Processa a fila. É o único que enxerga o certificado, e só para leitura.
+    # --timeout (60) precisa ser menor que o retry_after (90) de config/queue.php;
+    # senão a fila entrega o mesmo job a outro worker com o primeiro ainda rodando.
+    worker:
+        <<: *php
+        command: php artisan queue:work redis --tries=3 --timeout=60 --sleep=1
+        stop_signal: SIGTERM
+        stop_grace_period: 70s # tempo para terminar o job atual antes de parar
+        volumes:
+            - .:/var/www/html
+            - ${CERT_DIR:-./docker/certificado}:/run/segredos:ro
+
+    postgres:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:-nfe}
+            POSTGRES_USER: ${DB_USERNAME:-nfe}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+        volumes:
+            - postgres-dados:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    # appendonly grava a fila em disco: reiniciar o Redis não apaga os jobs.
+    redis:
+        image: redis:8-alpine
+        command: redis-server --appendonly yes
+        volumes:
+            - redis-dados:/data
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    postgres-dados:
+    redis-dados:
