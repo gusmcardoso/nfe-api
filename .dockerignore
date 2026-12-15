@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+vendor
+node_modules
