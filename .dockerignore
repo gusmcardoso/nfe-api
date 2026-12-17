@@ -6,5 +6,6 @@
 *.p12
 *.pem
 *.key
+*.senha
 vendor
 node_modules

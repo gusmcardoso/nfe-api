@@ -22,6 +22,12 @@ return [
         'telefone' => env('EMITENTE_TELEFONE'),
     ],
 
+    // Caminhos dentro do container do worker, o único que monta essa pasta.
+    'certificado' => [
+        'arquivo' => env('CERT_ARQUIVO', '/run/segredos/certificado.p12'),
+        'arquivo_da_senha' => env('CERT_ARQUIVO_SENHA', '/run/segredos/certificado.senha'),
+    ],
+
     // A série de testes deve ser diferente da usada pela loja.
     'serie' => (int) env('NFE_SERIE', 900),
 

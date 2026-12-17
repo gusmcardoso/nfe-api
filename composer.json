@@ -13,7 +13,9 @@
         "php": "^8.5",
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.5",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "nfephp-org/sped-da": "^1.1",
+        "nfephp-org/sped-nfe": "^5.2"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

@@ -2,7 +2,7 @@
 # Falha se um certificado, chave ou .env estiver no Git, ou já tiver passado por ele.
 set -euo pipefail
 
-proibidos='(\.(pfx|p12|pem|key)|(^|/)\.env(\.[^/]+)?)$'
+proibidos='(\.(pfx|p12|pem|key|senha)|(^|/)\.env(\.[^/]+)?)$'
 permitidos='(^|/)\.env\.example$'
 
 # quotePath=false: sem isso, nomes com acento saem entre aspas e escapam da busca.

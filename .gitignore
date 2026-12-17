@@ -3,6 +3,7 @@
 *.p12
 *.pem
 *.key
+*.senha
 .env
 .env.*
 !.env.example
