@@ -33,10 +33,12 @@ class NotaController extends Controller
             return ProblemDetails::resposta($request, 422, 'Esta Idempotency-Key já foi usada em um pedido diferente.');
         }
 
-        return NotaResource::make($nota)
-            ->response()
-            ->setStatusCode($nota->wasRecentlyCreated ? 202 : 200)
-            ->header('Location', route('notas.show', $nota->id, absolute: false));
+        $resposta = NotaResource::make($nota)->response();
+
+        // Pedido repetido vai sem Location: com 200, o PHP troca a resposta por um 302.
+        return $nota->wasRecentlyCreated
+            ? $resposta->setStatusCode(202)->header('Location', route('notas.show', $nota->id, absolute: false))
+            : $resposta->setStatusCode(200);
     }
 
     public function show(Request $request, string $nota): NotaResource

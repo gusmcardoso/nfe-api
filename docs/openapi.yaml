@@ -39,8 +39,6 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
         '200':
           description: Este pedido já tinha sido feito. Devolve a mesma nota
-          headers:
-            Location: { $ref: '#/components/headers/Location' }
           content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
         '401': { $ref: '#/components/responses/SemToken' }

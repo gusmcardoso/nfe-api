@@ -35,7 +35,7 @@ it('devolve a mesma nota quando o pedido se repete, mesmo com os campos em outra
     $pedido = pedido($this->produto);
     $primeira = ($this->enviar)($pedido)->assertAccepted()->json('data.id');
 
-    ($this->enviar)(array_reverse($pedido, preserve_keys: true))->assertOk()->assertJsonPath('data.id', $primeira);
+    ($this->enviar)(array_reverse($pedido, preserve_keys: true))->assertOk()->assertHeaderMissing('Location')->assertJsonPath('data.id', $primeira);
 
     expect(Nota::count())->toBe(1);
 });
