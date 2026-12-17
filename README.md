@@ -43,6 +43,8 @@ Roda o Pint (formatação), o Larastan (tipos, nível 6) e o Pest (testes). Para
 
 Os testes usam o banco `nfe_testes`, separado do de desenvolvimento. O Postgres cria esse banco quando o volume é novo.
 
+O CI repete essas verificações a cada push na `main`, em cada pull request e toda segunda-feira. Ele também procura pacotes com falhas conhecidas e falha se encontrar certificado, chave, `.env` ou senha em qualquer commit.
+
 ## Etapas
 
 - [ ] Base: Docker, Laravel e CI

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 11 * * 1" # segunda, 8h de Brasília: falhas novas surgem sem ninguém dar push
+
+# O CI só lê o código: não publica, não faz deploy e não conhece nenhum segredo.
+permissions:
+  contents: read
+
+# Um push novo cancela a execução anterior da mesma branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# As actions são fixadas pelo SHA: uma tag pode ser movida para outro código.
+jobs:
+  segredos:
+    name: Segredos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # histórico inteiro: apagar o arquivo depois não resolve
+          persist-credentials: false
+
+      - name: Nenhum certificado, chave ou .env no Git
+        run: bash .github/scripts/sem-segredos.sh
+
+      - name: Nenhuma senha ou token no conteúdo
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  qualidade:
+    name: Qualidade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # A mesma imagem do desenvolvimento, com cache para não recompilar as extensões.
+      - name: Imagem PHP
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: dev
+          tags: nfe-api:dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Preparar o ambiente
+        run: |
+          cp .env.example .env
+          sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 16)/" .env
+          sudo chown -R 1000:1000 . # o container roda com o UID 1000
+
+      - name: Instalar dependências
+        run: |
+          docker compose run --rm -T app composer install --no-interaction --no-progress
+          docker compose run --rm -T app php artisan key:generate
+
+      - name: Vulnerabilidades conhecidas nos pacotes
+        run: docker compose run --rm -T app composer audit
+
+      - name: Subir os serviços e migrar
+        run: |
+          docker compose up -d
+          docker compose exec -T app php artisan migrate --force
+
+      - name: Pint, Larastan e Pest
+        run: docker compose exec -T app composer qualidade
+
+      - name: A API responde pelo Nginx
+        run: curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors http://localhost:8095/up
+
+      - name: Logs, se algo falhou
+        if: failure()
+        run: docker compose logs --tail 100
