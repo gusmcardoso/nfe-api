@@ -189,7 +189,7 @@ docker compose exec worker php artisan sefaz:status
 
 - [x] Base: Docker, Laravel e CI
 - [x] Cadastros: emitente, produto e regra tributária
-- [ ] Emissão pela fila (falta a primeira nota em homologação)
+- [x] Emissão pela fila, com a primeira nota autorizada em homologação
 - [x] XML, DANFE e webhook
 - [ ] Versão 1.0
 - [ ] Entrega de webhooks em HyperF, comparada com a do Laravel
