@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\EstadoNota;
+use App\Jobs\ProcessarNotaJob;
 use App\Models\ClienteApi;
 use App\Models\Emitente;
 use App\Models\Nota;
@@ -44,6 +45,7 @@ class CriarNota
                 ]);
                 $nota->itens()->createMany($montada['itens']);
                 $nota->eventos()->create(['para' => EstadoNota::Pendente, 'criado_em' => now()]);
+                ProcessarNotaJob::dispatch($nota->id); // só vai para a fila depois do commit
 
                 return $nota;
             });

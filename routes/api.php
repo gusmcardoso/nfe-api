@@ -18,4 +18,5 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
 
     Route::post('notas', [NotaController::class, 'store']);
     Route::get('notas/{nota}', [NotaController::class, 'show'])->name('notas.show')->whereUuid('nota');
+    Route::put('notas/{nota}', [NotaController::class, 'update'])->whereUuid('nota');
 });

@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use App\Enums\EstadoNota;
+use App\Jobs\ProcessarNotaJob;
 use App\Models\ClienteApi;
 use App\Models\Nota;
 use App\Models\Produto;
 use App\Models\RegraTributaria;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
+    Queue::fake(); // aqui só interessa o pedido; a emissão tem os próprios testes
     emitente();
     $this->produto = Produto::factory()->create(['preco_centavos' => 1990]);
     $this->cliente = ClienteApi::factory()->create();
@@ -25,6 +28,7 @@ it('aceita o pedido com 202 e diz onde acompanhar', function () {
     $resposta->assertHeader('Location', "/api/v1/notas/{$nota->id}")->assertJsonPath('data.total_centavos', 3980);
     $this->getJson($resposta->headers->get('Location'))->assertOk()->assertJsonPath('data.id', $nota->id);
     expect($nota->itens()->sole()->descricao)->toBe('PRODUTO DE TESTE');
+    Queue::assertPushed(ProcessarNotaJob::class, fn (ProcessarNotaJob $job) => $job->notaId === $nota->id && $job->afterCommit === true);
 });
 
 it('devolve a mesma nota quando o pedido se repete, mesmo com os campos em outra ordem', function () {

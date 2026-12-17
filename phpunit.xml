@@ -30,6 +30,9 @@
         <env name="DB_CONNECTION" value="pgsql" force="true"/>
         <env name="DB_DATABASE" value="nfe_testes" force="true"/>
         <env name="DB_URL" value="" force="true"/>
+        <!-- Teste nunca fala com a SEFAZ, nem que o .env mande. -->
+        <env name="SEFAZ" value="simulada" force="true"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

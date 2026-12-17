@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
 
+    // "simulada" roda tudo sem certificado nem internet. "homologacao" fala com a SEFAZ de testes.
+    // Não existe opção de produção.
+    'sefaz' => env('SEFAZ', 'simulada'),
+
     // Dados do emitente: vêm do .env porque o repositório é público.
     'emitente' => [
         'cnpj' => env('EMITENTE_CNPJ'),

@@ -8,9 +8,11 @@ use App\Models\ClienteApi;
 use App\Models\Nota;
 use App\Models\Numeracao;
 use App\Models\Produto;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\EmParalelo;
 
 beforeEach(function () {
+    Queue::fake();
     emitente();
     $this->cliente = ClienteApi::factory()->create();
     $this->pedido = pedido(Produto::factory()->create());

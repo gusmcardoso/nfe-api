@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\ChaveIdempotenciaReutilizada;
+use App\Actions\CorrigirNota;
 use App\Actions\CriarNota;
+use App\Actions\NotaNaoPodeSerCorrigida;
 use App\Http\ProblemDetails;
 use App\Http\Requests\NotaRequest;
 use App\Http\Resources\NotaResource;
@@ -40,6 +42,18 @@ class NotaController extends Controller
     public function show(Request $request, string $nota): NotaResource
     {
         return NotaResource::make($this->daConta($request, $nota));
+    }
+
+    /** Corrige uma nota rejeitada. As outras não podem mudar. */
+    public function update(NotaRequest $request, CorrigirNota $corrigir, string $nota): JsonResponse
+    {
+        try {
+            $corrigida = $corrigir->executar($this->daConta($request, $nota), $request->validated());
+        } catch (NotaNaoPodeSerCorrigida) {
+            return ProblemDetails::resposta($request, 409, 'Só uma nota rejeitada pode ser corrigida.');
+        }
+
+        return NotaResource::make($corrigida)->response()->setStatusCode(202);
     }
 
     /** Nota de outro cliente responde 404, e não 403: quem pergunta não descobre que ela existe. */

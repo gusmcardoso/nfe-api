@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Alíquotas como texto ("18.0000"): float perderia precisão.
+ *
+ * @property string $icms_aliquota
+ * @property string $pis_aliquota
+ * @property string $cofins_aliquota
+ * @property string|null $ibs_uf_aliquota
+ * @property string|null $ibs_municipio_aliquota
+ * @property string|null $cbs_aliquota
+ */
 #[Fillable([
     'regra_tributaria_id', 'valida_desde', 'cfop_interno', 'cfop_interestadual', 'icms_cst', 'icms_csosn',
     'icms_aliquota', 'pis_cst', 'pis_aliquota', 'cofins_cst', 'cofins_aliquota', 'ibscbs_cst',

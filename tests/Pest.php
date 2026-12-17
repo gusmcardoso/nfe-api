@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Actions\CriarNota;
+use App\Actions\ProcessarNota;
+use App\Models\ClienteApi;
 use App\Models\Emitente;
+use App\Models\Nota;
 use App\Models\Produto;
+use App\Sefaz\FakeSefazGateway;
+use App\Sefaz\SefazGateway;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -54,4 +60,49 @@ function pedido(Produto $produto, array $mudancas = []): array
         'itens' => [['produto_id' => $produto->id, 'quantidade' => '2']],
         'pagamentos' => [['forma' => 'dinheiro', 'valor_centavos' => $produto->preco_centavos * 2]],
     ], $mudancas);
+}
+
+/** A SEFAZ simulada deste teste, para programar falhas e ver o que foi enviado. */
+function sefaz(): FakeSefazGateway
+{
+    $sefaz = app(SefazGateway::class);
+
+    return $sefaz instanceof FakeSefazGateway ? $sefaz : throw new LogicException('Teste nunca usa a SEFAZ de verdade.');
+}
+
+/**
+ * Nota recém-criada, ainda pendente. Precisa de Queue::fake() no teste.
+ *
+ * @param  array<string, mixed>  $mudancas
+ */
+function notaPendente(?Produto $produto = null, array $mudancas = []): Nota
+{
+    Emitente::query()->exists() || emitente();
+
+    return app(CriarNota::class)->executar(
+        ClienteApi::factory()->create(),
+        'venda-'.bin2hex(random_bytes(4)),
+        pedido($produto ?? Produto::factory()->create(), $mudancas),
+    );
+}
+
+/** Roda um passo, como um job faria, avançando o relógio até a hora marcada. */
+function passo(Nota $nota): Nota
+{
+    if ($nota->refresh()->proxima_tentativa_em?->isFuture()) {
+        test()->travelTo($nota->proxima_tentativa_em->addSecond());
+    }
+
+    app(ProcessarNota::class)->executar($nota->id);
+
+    return $nota->refresh();
+}
+
+/** Texto da primeira tag com este nome no XML. */
+function tag(string $xml, string $nome): ?string
+{
+    $dom = new DOMDocument;
+    $dom->loadXML($xml);
+
+    return $dom->getElementsByTagName($nome)->item(0)?->textContent;
 }

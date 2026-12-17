@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Certificado\CertificadoIndisponivel;
-use App\Certificado\CertificateStore;
+use App\Certificado\LocalCertificateStore;
 use App\Models\Emitente;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
 #[Description('Confere se o certificado abre, a validade e se é do emitente cadastrado')]
 class ConferirCertificado extends Command
 {
-    public function handle(CertificateStore $store): int
+    public function handle(LocalCertificateStore $store): int
     {
         try {
             $certificado = $store->abrir();

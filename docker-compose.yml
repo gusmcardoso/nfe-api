@@ -44,6 +44,14 @@ services:
             - .:/var/www/html
             - ${CERT_DIR:-./docker/certificado}:/run/segredos:ro
 
+    # Roda as tarefas agendadas, como recolocar na fila as notas paradas. Só um por vez.
+    agendador:
+        <<: *php
+        command: php artisan schedule:work
+        stop_signal: SIGTERM
+        volumes:
+            - .:/var/www/html
+
     postgres:
         image: postgres:18-alpine
         environment:

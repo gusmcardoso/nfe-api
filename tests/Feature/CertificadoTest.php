@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Certificado\CertificadoIndisponivel;
-use App\Certificado\CertificateStore;
+use App\Certificado\LocalCertificateStore;
 use App\Models\ClienteApi;
 use App\Models\Emitente;
 use Illuminate\Support\Facades\File;
@@ -23,14 +23,14 @@ beforeEach(function () {
 afterEach(fn () => File::deleteDirectory($this->pasta));
 
 it('abre o certificado e lê o CNPJ', function () {
-    expect(app(CertificateStore::class)->abrir()->getCnpj())->toBe('11222333000181');
+    expect(app(LocalCertificateStore::class)->abrir()->getCnpj())->toBe('11222333000181');
 });
 
 it('explica o problema sem revelar a senha', function (Closure $estragar, string $mensagem) {
     $estragar($this->pasta);
 
     try {
-        app(CertificateStore::class)->abrir();
+        app(LocalCertificateStore::class)->abrir();
         $this->fail('Deveria ter falhado.');
     } catch (CertificadoIndisponivel $erro) {
         expect($erro->getMessage())->toContain($mensagem)
@@ -53,7 +53,7 @@ it('não deixa a senha nem a chave aparecerem na resposta ou no log', function (
     config(['app.debug' => true, 'logging.channels.teste' => ['driver' => 'single', 'path' => $log], 'logging.default' => 'teste']);
     Log::forgetChannel('teste');
     Sanctum::actingAs(ClienteApi::factory()->create());
-    Route::get('/api/v1/quebra', function (CertificateStore $store) {
+    Route::get('/api/v1/quebra', function (LocalCertificateStore $store) {
         (fn (string $senha, string $chave) => throw new RuntimeException('falha no envio'))(
             CertificadoDeTeste::SENHA, $store->abrir()->privateKey->__toString(),
         );
