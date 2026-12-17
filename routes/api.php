@@ -2,8 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ProdutoController;
+use App\Http\Controllers\RegraTributariaController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('auth:sanctum')->group(function (): void {
-    //
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+    Route::get('regras-tributarias', [RegraTributariaController::class, 'index']);
+
+    // whereNumber: um id com letras vira 404, e não um erro de tipo no Postgres.
+    Route::get('produtos', [ProdutoController::class, 'index']);
+    Route::post('produtos', [ProdutoController::class, 'store']);
+    Route::get('produtos/{produto}', [ProdutoController::class, 'show'])->name('produtos.show')->where('produto', '[0-9]{1,18}');
+    Route::put('produtos/{produto}', [ProdutoController::class, 'update'])->where('produto', '[0-9]{1,18}');
 });
