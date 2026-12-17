@@ -31,4 +31,7 @@ return [
     // A série de testes deve ser diferente da usada pela loja.
     'serie' => (int) env('NFE_SERIE', 900),
 
+    // Fuso da loja: define o dia da regra tributária e a data de emissão.
+    'fuso' => env('NFE_FUSO', 'America/Araguaina'),
+
 ];

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\NotaController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\RegraTributariaController;
 use Illuminate\Support\Facades\Route;
@@ -14,4 +15,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::post('produtos', [ProdutoController::class, 'store']);
     Route::get('produtos/{produto}', [ProdutoController::class, 'show'])->name('produtos.show')->where('produto', '[0-9]{1,18}');
     Route::put('produtos/{produto}', [ProdutoController::class, 'update'])->where('produto', '[0-9]{1,18}');
+
+    Route::post('notas', [NotaController::class, 'store']);
+    Route::get('notas/{nota}', [NotaController::class, 'show'])->name('notas.show')->whereUuid('nota');
 });

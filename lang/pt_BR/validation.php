@@ -25,6 +25,7 @@ return [
         'numeric' => 'O campo :attribute deve ser no mínimo :min.',
         'string' => 'O campo :attribute precisa de pelo menos :min caracteres.',
     ],
+    'not_regex' => 'O formato de :attribute é inválido.',
     'regex' => 'O formato de :attribute é inválido.',
     'required' => 'O campo :attribute é obrigatório.',
     'string' => 'O campo :attribute deve ser um texto.',
