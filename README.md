@@ -1,37 +1,154 @@
 # nfe-api
 
-API em PHP e Laravel para emitir NF-e pela SEFAZ, com fila, idempotência e recuperação de falhas.
+API em PHP e Laravel que emite NF-e pela SEFAZ, com fila, idempotência e recuperação de falhas. Nasceu de um caso real: uma loja agropecuária.
 
-> **Só homologação.** As notas emitidas por este projeto não têm valor fiscal.
+> **Só homologação.** As notas emitidas por este projeto não têm valor fiscal, e não existe configuração que mude isso.
 
-**Situação:** em construção.
+**Situação:** o fluxo completo funciona com a SEFAZ simulada. Falta autorizar a primeira nota no ambiente de homologação da SEFAZ.
+
+## O problema
+
+Emitir uma nota parece uma chamada de API, mas a parte difícil é o que acontece quando algo falha:
+
+- **A SEFAZ autoriza, mas a resposta se perde.** Emitir de novo gera duas notas para a mesma venda.
+- **O caixa clica duas vezes**, ou a internet cai e o sistema repete o pedido.
+- **Dois pedidos ao mesmo tempo** não podem receber o mesmo número.
+
+## Como funciona
+
+```mermaid
+sequenceDiagram
+    participant Loja
+    participant API
+    participant Worker
+    participant SEFAZ
+    Loja->>API: POST /notas + Idempotency-Key
+    API-->>Loja: 202, nota pendente
+    API->>Worker: job na fila
+    Worker->>Worker: reserva o número, assina e grava o XML
+    Worker->>SEFAZ: envia
+    alt respondeu
+        SEFAZ-->>Worker: autorizada ou rejeitada
+    else resposta perdida
+        Worker->>SEFAZ: consulta pela chave
+        SEFAZ-->>Worker: autorizada, ou não consta
+        Note over Worker,SEFAZ: se não consta, reenvia o mesmo XML
+    end
+    Worker-->>Loja: webhook assinado
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> pendente
+    pendente --> assinada: número, chave e XML gravados
+    pendente --> rejeitada: XML inválido
+    assinada --> autorizada
+    assinada --> rejeitada
+    assinada --> incerta: sem resposta
+    incerta --> autorizada: consta na SEFAZ
+    incerta --> assinada: não consta
+    incerta --> rejeitada
+    rejeitada --> pendente: dados corrigidos
+    autorizada --> [*]
+```
 
 ## Como rodar
 
-Precisa só de Docker. Antes, copie o modelo e defina um valor para `DB_PASSWORD`:
+Precisa só de Docker, em Linux ou WSL. Não precisa de certificado: a SEFAZ simulada vem ligada.
 
 ```bash
-cp .env.example .env
+git clone https://github.com/gusmcardoso/nfe-api.git && cd nfe-api
+bash docker/iniciar.sh
+docker compose exec app php artisan cliente-api:criar Loja
 ```
+
+O último comando mostra o token. Com ele:
 
 ```bash
-docker compose run --rm app composer install
-docker compose run --rm app php artisan key:generate
-docker compose up -d
-docker compose exec app php artisan migrate
+TOKEN='cole o token aqui'
+
+curl -i http://localhost:8095/api/v1/notas \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: venda-0001" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "destinatario": {
+      "nome": "CLIENTE DE EXEMPLO",
+      "documento": "52998224725",
+      "endereco": {
+        "logradouro": "RUA DE EXEMPLO", "numero": "10", "bairro": "CENTRO",
+        "municipio": "PALMAS", "codigo_municipio": "1721000", "uf": "TO", "cep": "77000000"
+      }
+    },
+    "itens": [{"produto_id": 1, "quantidade": "2"}],
+    "pagamentos": [{"forma": "pix", "valor_centavos": 17980}]
+  }'
 ```
 
-A API responde em <http://localhost:8095/up>.
+O header `Location` traz o endereço da nota. Alguns segundos depois ela está autorizada, e `/danfe` e `/xml` nesse mesmo endereço devolvem os arquivos.
 
 | Serviço | Papel |
 |---|---|
 | `nginx` | Única porta aberta (8095, só nesta máquina) |
 | `app` | PHP-FPM: atende as requisições HTTP |
 | `worker` | Processa a fila; único com acesso ao certificado |
+| `agendador` | Recoloca na fila o que ficou parado |
 | `postgres` | Dados |
-| `redis` | Fila e cache |
+| `redis` | Fila, cache e locks |
 
-O worker carrega o código uma vez só. Depois de mudar um job, rode `docker compose restart worker`.
+O worker carrega o código uma vez só. Depois de mudar algo que roda na fila, use `docker compose restart worker`.
+
+## API
+
+A especificação completa está em [docs/openapi.yaml](docs/openapi.yaml).
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| `POST` | `/api/v1/notas` | Pede uma nota |
+| `GET` | `/api/v1/notas/{id}` | Mostra o estado |
+| `PUT` | `/api/v1/notas/{id}` | Corrige uma nota rejeitada |
+| `GET` | `/api/v1/notas/{id}/xml` | Baixa o XML autorizado |
+| `GET` | `/api/v1/notas/{id}/danfe` | Baixa o PDF |
+| `GET` `POST` | `/api/v1/produtos` | Lista e cadastra produtos |
+| `GET` `PUT` | `/api/v1/produtos/{id}` | Mostra e altera um produto |
+| `GET` | `/api/v1/regras-tributarias` | Lista as regras de imposto |
+| `GET` | `/up`, `/pronto` | PHP no ar; banco e fila respondendo |
+
+Os erros seguem a [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
+
+## Webhook
+
+O aviso sai quando a nota é autorizada ou rejeitada, com até 5 tentativas, todas registradas. O endereço é definido por quem cuida do serviço, e nunca vem em um pedido:
+
+```bash
+docker compose exec app php artisan cliente-api:webhook Loja https://loja.exemplo/aviso
+```
+
+O comando mostra o segredo. Quem recebe confere assim, em TypeScript:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// corpo: o texto recebido, antes de qualquer JSON.parse
+export function avisoValido(corpo: string, data: string, assinatura: string, segredo: string): boolean {
+  const idade = Math.abs(Date.now() / 1000 - Number(data)); // X-Nfe-Data
+  if (!(idade <= 300)) return false; // aviso antigo: pode ser uma cópia reenviada
+
+  const esperada = Buffer.from("v1=" + createHmac("sha256", segredo).update(`${data}.${corpo}`).digest("hex"));
+  const recebida = Buffer.from(assinatura); // X-Nfe-Assinatura
+  return esperada.length === recebida.length && timingSafeEqual(esperada, recebida);
+}
+```
+
+O mesmo aviso pode chegar duas vezes, por exemplo se a resposta se perder. O campo `id` não muda: guarde os que já tratou e ignore os repetidos.
+
+## Decisões técnicas
+
+1. [A emissão acontece na fila](docs/adr/0001-emissao-pela-fila.md)
+2. [O mesmo pedido gera uma nota só](docs/adr/0002-idempotencia.md)
+3. [Resposta perdida: consultar antes de reenviar](docs/adr/0003-resposta-perdida.md)
+4. [Onde fica o certificado digital](docs/adr/0004-guarda-do-certificado.md)
+5. [Conferir o certificado do servidor da SEFAZ](docs/adr/0005-conferir-o-servidor-da-sefaz.md)
 
 ## Qualidade
 
@@ -41,17 +158,42 @@ docker compose exec app composer qualidade
 
 Roda o Pint (formatação), o Larastan (tipos, nível 6) e o Pest (testes). Para corrigir a formatação, use `composer formatar`.
 
-Os testes usam o banco `nfe_testes`, separado do de desenvolvimento. O Postgres cria esse banco quando o volume é novo.
+Os testes usam o banco `nfe_testes`, separado do de desenvolvimento, e nunca falam com a SEFAZ. Os de concorrência abrem 8 processos contra o Postgres, para provar que o lock da numeração funciona.
 
 O CI repete essas verificações a cada push na `main`, em cada pull request e toda segunda-feira. Ele também procura pacotes com falhas conhecidas e falha se encontrar certificado, chave, `.env` ou senha em qualquer commit.
 
+## Limites
+
+- Só venda presencial, sem frete e sem contingência.
+- ICMS: CSOSN 102, 103, 300, 400 e 500; CST 00, 40, 41, 50 e 60. Os outros são recusados com uma mensagem clara.
+- IBS e CBS: só o CST 000.
+- Os códigos de imposto do seed são fictícios e não foram conferidos por contador.
+- Ainda não há cancelamento, carta de correção nem inutilização de número.
+
+## Usar a SEFAZ de homologação
+
+Precisa de um certificado A1 e do credenciamento da empresa na SEFAZ do estado.
+
+1. Em uma pasta fora do repositório, guarde o `.p12` e um arquivo só com a senha, ambos com permissão 600.
+2. No `.env`, preencha `CERT_DIR`, `CERT_ARQUIVO`, `CERT_ARQUIVO_SENHA` e os dados `EMITENTE_*`, e troque para `SEFAZ=homologacao`.
+3. Recomece o banco, para trocar o emitente fictício pelo seu, e confira. Isto **apaga as notas simuladas** e não envia nada à SEFAZ:
+
+```bash
+docker compose up -d
+docker compose exec app php artisan migrate:fresh --seed
+docker compose exec worker php artisan certificado:conferir
+docker compose exec worker php artisan sefaz:status
+```
+
 ## Etapas
 
-- [ ] Base: Docker, Laravel e CI
-- [ ] Cadastros: emitente, produto e regra tributária
-- [ ] Emissão pela fila
-- [ ] XML, DANFE e webhook
-- [ ] Documentação e versão 1.0
+- [x] Base: Docker, Laravel e CI
+- [x] Cadastros: emitente, produto e regra tributária
+- [ ] Emissão pela fila (falta a primeira nota em homologação)
+- [x] XML, DANFE e webhook
+- [ ] Versão 1.0
+- [ ] Entrega de webhooks em HyperF, comparada com a do Laravel
+- [ ] AWS com Terraform, cancelamento e carta de correção
 
 <br>
 

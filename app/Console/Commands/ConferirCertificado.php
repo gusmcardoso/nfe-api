@@ -31,7 +31,7 @@ class ConferirCertificado extends Command
 
         // O certificado pode ser da matriz: a SEFAZ compara só a raiz (8 primeiros) do CNPJ.
         if ($emitente === null || substr($emitente->cnpj, 0, 8) !== substr((string) $certificado->getCnpj(), 0, 8)) {
-            $this->error('O certificado não é do emitente cadastrado. Confira os EMITENTE_* no .env e rode o db:seed.');
+            $this->error('O certificado não é do emitente cadastrado. Confira os EMITENTE_* no .env e veja "Usar a SEFAZ de homologação" no README.');
 
             return self::FAILURE;
         }

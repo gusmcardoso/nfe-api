@@ -8,6 +8,9 @@ return [
     'stateful' => [],
     'guard' => [],
 
+    // Sem a rota de cookie, que só serve para login em navegador.
+    'routes' => false,
+
     // A validade é definida em cada token, na criação.
     'expiration' => null,
 

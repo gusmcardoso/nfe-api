@@ -1,0 +1,412 @@
+openapi: 3.1.0
+info:
+  title: nfe-api
+  version: 1.0.0
+  description: Emite NF-e em homologação. As notas não têm valor fiscal.
+  license:
+    name: Todos os direitos reservados
+    url: https://github.com/gusmcardoso/nfe-api/blob/main/LICENSE
+servers:
+  - url: http://localhost:8095
+    description: Docker Compose na sua máquina
+security:
+  - token: []
+tags:
+  - name: Notas
+  - name: Cadastros
+  - name: Saúde
+
+paths:
+  /api/v1/notas:
+    post:
+      tags: [Notas]
+      operationId: criarNota
+      summary: Pede a emissão de uma nota
+      description: A resposta sai antes de a nota passar pela SEFAZ. Acompanhe pelo header Location ou pelo webhook.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Única para cada venda. Repita a mesma chave ao reenviar o mesmo pedido.
+          schema: { type: string, minLength: 8, maxLength: 100 }
+          example: venda-0001
+      requestBody: { $ref: '#/components/requestBodies/Pedido' }
+      responses:
+        '202':
+          description: Pedido aceito
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
+        '200':
+          description: Este pedido já tinha sido feito. Devolve a mesma nota
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '422': { $ref: '#/components/responses/CamposInvalidos' }
+        '429': { $ref: '#/components/responses/MuitasRequisicoes' }
+
+  /api/v1/notas/{nota}:
+    parameters:
+      - $ref: '#/components/parameters/Nota'
+    get:
+      tags: [Notas]
+      operationId: mostrarNota
+      summary: Mostra o estado da nota
+      responses:
+        '200':
+          description: A nota
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+    put:
+      tags: [Notas]
+      operationId: corrigirNota
+      summary: Corrige uma nota rejeitada e a envia de novo
+      requestBody: { $ref: '#/components/requestBodies/Pedido' }
+      responses:
+        '202':
+          description: Correção aceita
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaNota' } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/CamposInvalidos' }
+
+  /api/v1/notas/{nota}/xml:
+    parameters:
+      - $ref: '#/components/parameters/Nota'
+    get:
+      tags: [Notas]
+      operationId: baixarXml
+      summary: Baixa o XML autorizado
+      responses:
+        '200':
+          description: XML com o protocolo da SEFAZ
+          content: { application/xml: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /api/v1/notas/{nota}/danfe:
+    parameters:
+      - $ref: '#/components/parameters/Nota'
+    get:
+      tags: [Notas]
+      operationId: baixarDanfe
+      summary: Baixa o DANFE em PDF
+      responses:
+        '200':
+          description: PDF
+          content: { application/pdf: { schema: { type: string, contentMediaType: application/pdf } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /api/v1/produtos:
+    get:
+      tags: [Cadastros]
+      operationId: listarProdutos
+      summary: Lista os produtos, 50 por página
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Produtos em ordem de código
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Produto' } }
+                  links: { type: object }
+                  meta: { type: object }
+        '401': { $ref: '#/components/responses/SemToken' }
+    post:
+      tags: [Cadastros]
+      operationId: criarProduto
+      summary: Cadastra um produto
+      requestBody: { $ref: '#/components/requestBodies/Produto' }
+      responses:
+        '201':
+          description: Cadastrado
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaProduto' } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '422': { $ref: '#/components/responses/CamposInvalidos' }
+
+  /api/v1/produtos/{produto}:
+    parameters:
+      - name: produto
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Cadastros]
+      operationId: mostrarProduto
+      summary: Mostra um produto
+      responses:
+        '200':
+          description: O produto
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaProduto' } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+    put:
+      tags: [Cadastros]
+      operationId: alterarProduto
+      summary: Altera um produto. Notas já pedidas não mudam
+      requestBody: { $ref: '#/components/requestBodies/Produto' }
+      responses:
+        '200':
+          description: Alterado
+          content: { application/json: { schema: { $ref: '#/components/schemas/RespostaProduto' } } }
+        '401': { $ref: '#/components/responses/SemToken' }
+        '404': { $ref: '#/components/responses/NaoExiste' }
+        '422': { $ref: '#/components/responses/CamposInvalidos' }
+
+  /api/v1/regras-tributarias:
+    get:
+      tags: [Cadastros]
+      operationId: listarRegras
+      summary: Lista as regras de imposto
+      responses:
+        '200':
+          description: Regras em ordem de nome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nome]
+                      properties:
+                        id: { type: integer }
+                        nome: { type: string }
+        '401': { $ref: '#/components/responses/SemToken' }
+
+  /up:
+    get:
+      tags: [Saúde]
+      operationId: noAr
+      summary: O PHP está no ar
+      security: []
+      responses:
+        '200': { description: No ar }
+        '500': { description: A aplicação não iniciou }
+
+  /pronto:
+    get:
+      tags: [Saúde]
+      operationId: pronto
+      summary: O banco e a fila respondem
+      security: []
+      responses:
+        '200':
+          description: Pronto para receber pedidos
+          content: { application/json: { schema: { $ref: '#/components/schemas/Pronto' } } }
+        '503':
+          description: Banco ou fila fora do ar
+          content: { application/json: { schema: { $ref: '#/components/schemas/Pronto' } } }
+
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: Criado com php artisan cliente-api:criar
+
+  parameters:
+    Nota:
+      name: nota
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  headers:
+    Location:
+      description: Endereço do recurso criado
+      schema: { type: string }
+
+  requestBodies:
+    Pedido:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/Pedido' } } }
+    Produto:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/DadosProduto' } } }
+
+  responses:
+    RequisicaoInvalida:
+      description: Faltou a Idempotency-Key, ou ela está fora do formato
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+    SemToken:
+      description: Token ausente, vencido, revogado ou inválido
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+    NaoExiste:
+      description: Não existe, ou é de outro cliente
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+    Conflito:
+      description: O estado atual da nota não permite esta ação
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Só uma nota rejeitada pode ser corrigida.
+            instance: /api/v1/notas/01a283fb-95b5-7456-8ba5-2995988d00f1
+    CamposInvalidos:
+      description: Campos inválidos, ou Idempotency-Key já usada em outro pedido
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            detail: Há campos inválidos. Veja "errors".
+            instance: /api/v1/notas
+            errors:
+              pagamentos: ['A soma dos pagamentos (17979) deve ser igual ao total da nota (17980), em centavos.']
+    MuitasRequisicoes:
+      description: Mais de 120 requisições em um minuto
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo
+          schema: { type: integer }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+
+  schemas:
+    Pedido:
+      type: object
+      required: [destinatario, itens, pagamentos]
+      properties:
+        destinatario:
+          type: object
+          required: [nome, documento, endereco]
+          properties:
+            nome: { type: string, minLength: 2, maxLength: 60 }
+            documento: { type: string, description: CPF ou CNPJ sem pontuação, examples: ['52998224725'] }
+            inscricao_estadual: { type: [string, 'null'], description: 'Preencha se o cliente for contribuinte, como o produtor rural' }
+            email: { type: [string, 'null'], format: email, maxLength: 60 }
+            endereco:
+              type: object
+              required: [logradouro, numero, bairro, municipio, codigo_municipio, uf, cep]
+              properties:
+                logradouro: { type: string, maxLength: 60 }
+                numero: { type: string, maxLength: 60 }
+                complemento: { type: [string, 'null'], maxLength: 60 }
+                bairro: { type: string, maxLength: 60 }
+                municipio: { type: string, maxLength: 60 }
+                codigo_municipio: { type: string, description: Código do IBGE, examples: ['1721000'] }
+                uf: { type: string, examples: [TO] }
+                cep: { type: string, examples: ['77000000'] }
+        itens:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [produto_id, quantidade]
+            properties:
+              produto_id: { type: integer }
+              quantidade: { type: string, description: 'Texto, com ponto e até 4 casas decimais', examples: ['2.5'] }
+              preco_centavos: { type: integer, minimum: 1, description: 'Se faltar, vale o preço do cadastro' }
+        desconto_centavos: { type: integer, minimum: 0, description: Desconto da venda. É dividido entre os itens }
+        pagamentos:
+          type: array
+          description: A soma deve ser igual ao total da nota
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [forma, valor_centavos]
+            properties:
+              forma: { type: string, enum: [dinheiro, credito, debito, fiado, boleto, pix] }
+              valor_centavos: { type: integer, minimum: 1 }
+
+    RespostaNota:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Nota' }
+
+    Nota:
+      type: object
+      required: [id, estado, serie, numero, chave, protocolo, codigo_sefaz, motivo, total_produtos_centavos, desconto_centavos, total_centavos, criada_em, autorizada_em]
+      properties:
+        id: { type: string, format: uuid }
+        estado: { type: string, enum: [pendente, assinada, incerta, autorizada, rejeitada] }
+        serie: { type: [integer, 'null'] }
+        numero: { type: [integer, 'null'] }
+        chave: { type: [string, 'null'], description: 'Chave de acesso, com 44 caracteres' }
+        protocolo: { type: [string, 'null'] }
+        codigo_sefaz: { type: [string, 'null'], examples: ['100'] }
+        motivo: { type: [string, 'null'] }
+        total_produtos_centavos: { type: integer }
+        desconto_centavos: { type: integer }
+        total_centavos: { type: integer }
+        criada_em: { type: string, format: date-time }
+        autorizada_em: { type: [string, 'null'], format: date-time }
+
+    DadosProduto:
+      type: object
+      required: [codigo, descricao, ncm, unidade, preco_centavos, regra_tributaria_id]
+      properties:
+        codigo: { type: string, maxLength: 60 }
+        descricao: { type: string, maxLength: 120 }
+        ncm: { type: string, description: 8 dígitos, examples: ['23099010'] }
+        unidade: { type: string, maxLength: 6, examples: [UN] }
+        origem: { type: integer, minimum: 0, maximum: 8, default: 0, description: 0 é nacional }
+        preco_centavos: { type: integer, minimum: 1 }
+        regra_tributaria_id: { type: integer }
+
+    Produto:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+        - $ref: '#/components/schemas/DadosProduto'
+
+    RespostaProduto:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Produto' }
+
+    Pronto:
+      type: object
+      required: [pronto, servicos]
+      properties:
+        pronto: { type: boolean }
+        servicos:
+          type: object
+          properties:
+            banco: { type: string, enum: [ok, indisponível] }
+            fila: { type: string, enum: [ok, indisponível] }
+
+    Problema:
+      type: object
+      description: Formato da RFC 9457
+      required: [type, title, status, detail, instance]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: object
+          description: Só no 422. Mensagens por campo
+          additionalProperties: { type: array, items: { type: string } }
