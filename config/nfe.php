@@ -26,6 +26,14 @@ return [
         'telefone' => env('EMITENTE_TELEFONE'),
     ],
 
+    // Quem desenvolveu o sistema. O Tocantins exige (rejeição 972).
+    'responsavel_tecnico' => [
+        'cnpj' => env('RESPTEC_CNPJ'),
+        'contato' => env('RESPTEC_CONTATO'),
+        'email' => env('RESPTEC_EMAIL'),
+        'telefone' => env('RESPTEC_TELEFONE'),
+    ],
+
     // Caminhos dentro do container do worker, o único que monta essa pasta.
     'certificado' => [
         'arquivo' => env('CERT_ARQUIVO', '/run/segredos/certificado.p12'),
@@ -33,7 +41,8 @@ return [
     ],
 
     // A série de testes deve ser diferente da usada pela loja.
-    'serie' => (int) env('NFE_SERIE', 900),
+    // De 1 a 889: a SEFAZ reserva as demais para outros tipos de emissão (rejeição 244).
+    'serie' => (int) env('NFE_SERIE', 880),
 
     // Fuso da loja: define o dia da regra tributária e a data de emissão.
     'fuso' => env('NFE_FUSO', 'America/Araguaina'),

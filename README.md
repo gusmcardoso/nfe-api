@@ -175,7 +175,7 @@ O CI repete essas verificações a cada push na `main`, em cada pull request e t
 Precisa de um certificado A1 e do credenciamento da empresa na SEFAZ do estado.
 
 1. Em uma pasta fora do repositório, guarde o `.p12` e um arquivo só com a senha, ambos com permissão 600.
-2. No `.env`, preencha `CERT_DIR`, `CERT_ARQUIVO`, `CERT_ARQUIVO_SENHA` e os dados `EMITENTE_*`, e troque para `SEFAZ=homologacao`.
+2. No `.env`, preencha `CERT_DIR`, `CERT_ARQUIVO`, `CERT_ARQUIVO_SENHA` e os dados `EMITENTE_*` e `RESPTEC_*` (responsável técnico), e troque para `SEFAZ=homologacao`.
 3. Recomece o banco, para trocar o emitente fictício pelo seu, e confira. Isto **apaga as notas simuladas** e não envia nada à SEFAZ:
 
 ```bash

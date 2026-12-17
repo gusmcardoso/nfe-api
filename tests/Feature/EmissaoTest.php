@@ -72,7 +72,7 @@ it('monta o XML com o desconto rateado e os valores certos', function () {
 });
 
 it('monta nota de regime normal com ICMS, PIS, COFINS, IBS e CBS', function () {
-    Emitente::factory()->regimeNormal()->create()->numeracoes()->create(['modelo' => 55, 'serie' => 900, 'proximo_numero' => 7]);
+    Emitente::factory()->regimeNormal()->create()->numeracoes()->create(['modelo' => 55, 'serie' => 880, 'proximo_numero' => 7]);
     $regra = RegraTributaria::factory()->comVigencia(dados: [
         'icms_csosn' => null, 'icms_cst' => '00', 'icms_aliquota' => '20', 'pis_cst' => '01', 'pis_aliquota' => '1.65',
         'cofins_cst' => '01', 'cofins_aliquota' => '7.6', 'ibscbs_cst' => '000', 'ibscbs_cclasstrib' => '000001',
@@ -89,6 +89,14 @@ it('monta nota de regime normal com ICMS, PIS, COFINS, IBS e CBS', function () {
         ->and(tag($nota->xml_assinado, 'vIBSUF'))->toBe('0.14') // base 141,50
         ->and(tag($nota->xml_assinado, 'vCBS'))->toBe('1.27');
 });
+
+it('informa o responsável técnico quando configurado', function (?string $cnpj, ?string $contato) {
+    config(['nfe.responsavel_tecnico' => ['cnpj' => $cnpj, 'contato' => 'FULANO DE TAL', 'email' => 'a@exemplo.com.br', 'telefone' => '6300000000']]);
+    $nota = passo(notaPendente());
+
+    expect($nota->estado)->toBe(EstadoNota::Assinada, (string) $nota->motivo)
+        ->and(tag($nota->xml_assinado, 'xContato'))->toBe($contato);
+})->with(['com' => ['11222333000181', 'FULANO DE TAL'], 'sem' => [null, null]]);
 
 it('rejeita sem enviar quando a nota não vira um XML válido', function (Closure $estragar, string $motivo) {
     $nota = notaPendente();
@@ -133,6 +141,19 @@ it('dá outro número à corrigida quando o primeiro já foi gasto na SEFAZ', fu
     $this->putJson("/api/v1/notas/{$nota->id}", pedido(Produto::factory()->create()))->assertAccepted();
 
     expect(passo($nota)->numero)->toBe(2);
+});
+
+it('a nota corrigida passa para a série nova, se ela mudou', function () {
+    sefaz()->responderEnvio('244', 'Rejeição: Processo de emissão incompatível com a série');
+    $nota = notaPendente();
+    passo(passo($nota));
+    config(['nfe.serie' => 500]);
+    $nota->emitente->numeracoes()->create(['modelo' => 55, 'serie' => 500, 'proximo_numero' => 12]);
+
+    Sanctum::actingAs($nota->clienteApi);
+    $this->putJson("/api/v1/notas/{$nota->id}", pedido(Produto::factory()->create()))->assertAccepted();
+
+    expect(passo($nota))->serie->toBe(500)->numero->toBe(12);
 });
 
 it('só corrige nota rejeitada, e só a própria', function () {

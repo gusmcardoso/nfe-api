@@ -11,6 +11,7 @@ use Closure;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 
 /** Cria ou atualiza o emitente com os dados do .env. Pode rodar mais de uma vez. */
 class EmitenteSeeder extends Seeder
@@ -38,11 +39,17 @@ class EmitenteSeeder extends Seeder
             'telefone' => ['nullable', 'digits_between:6,14'],
         ])->validate();
 
+        $serie = config()->integer('nfe.serie');
+
+        if ($serie < 1 || $serie > 889) {
+            throw new InvalidArgumentException('NFE_SERIE deve ficar entre 1 e 889: a SEFAZ reserva as demais.');
+        }
+
         $emitente = Emitente::updateOrCreate(['cnpj' => $dados['cnpj']], $dados);
 
         // firstOrCreate, e não update: rodar o seeder de novo não pode voltar a numeração.
         $emitente->numeracoes()->firstOrCreate(
-            ['modelo' => 55, 'serie' => config()->integer('nfe.serie')], // 55 = NF-e
+            ['modelo' => 55, 'serie' => $serie], // 55 = NF-e
             ['proximo_numero' => 1],
         );
     }

@@ -49,6 +49,7 @@ class NfeXmlBuilder
 
         $make->tagtransp((object) ['modFrete' => 9]); // 9 = sem transporte
         $this->pagamentos($make, $nota);
+        $this->responsavelTecnico($make);
 
         $xml = $make->render();
 
@@ -280,6 +281,23 @@ class NfeXmlBuilder
                 'tpIntegra' => $forma->exigeIntegracao() ? 2 : null, // 2 = maquininha separada do sistema
             ]);
         }
+    }
+
+    /** Opcional no schema, mas alguns estados rejeitam a nota sem isto. */
+    private function responsavelTecnico(Make $make): void
+    {
+        $responsavel = config()->array('nfe.responsavel_tecnico');
+
+        if (! $responsavel['cnpj']) {
+            return;
+        }
+
+        $make->taginfRespTec((object) [
+            'CNPJ' => $responsavel['cnpj'],
+            'xContato' => $responsavel['contato'],
+            'email' => $responsavel['email'],
+            'fone' => $responsavel['telefone'],
+        ]);
     }
 
     /** Com inscrição estadual, o cliente é contribuinte; é o caso do produtor rural. */

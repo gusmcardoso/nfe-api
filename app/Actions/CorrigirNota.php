@@ -33,7 +33,9 @@ class CorrigirNota
                 throw new NotaNaoPodeSerCorrigida;
             }
 
-            $numero = in_array($nota->cstat, self::NUMERO_GASTO, true) ? ['serie' => null, 'numero' => null] : [];
+            // Série trocada na configuração: a nota recomeça nela, com outro número.
+            $outroNumero = in_array($nota->cstat, self::NUMERO_GASTO, true) || $nota->serie !== config()->integer('nfe.serie');
+            $numero = $outroNumero ? ['serie' => null, 'numero' => null] : [];
 
             $nota->itens()->delete();
             $nota->itens()->createMany($montada['itens']);

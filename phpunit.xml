@@ -31,6 +31,7 @@
         <env name="DB_DATABASE" value="nfe_testes" force="true"/>
         <env name="DB_URL" value="" force="true"/>
         <!-- Teste nunca fala com a SEFAZ, nem que o .env mande. -->
+        <env name="NFE_SERIE" value="880" force="true"/>
         <env name="SEFAZ" value="simulada" force="true"/>
         <env name="LOG_CHANNEL" value="null" force="true"/>
         <env name="WEBHOOK_REDE_INTERNA" value="false" force="true"/>

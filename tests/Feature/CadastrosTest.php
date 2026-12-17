@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
-    config(['nfe.serie' => 900, 'nfe.emitente' => [...Emitente::factory()->raw(), 'crt' => '1']]);
+    config(['nfe.serie' => 880, 'nfe.emitente' => [...Emitente::factory()->raw(), 'crt' => '1']]);
 });
 
 it('cria o emitente a partir da configuração e pode rodar de novo', function () {
@@ -49,3 +49,9 @@ it('o banco recusa regra com CST e CSOSN juntos', function () {
 it('o banco recusa IBS e CBS pela metade', function () {
     RegraTributaria::factory()->comVigencia(dados: ['ibscbs_cst' => '000'])->create();
 })->throws(QueryException::class, 'ibscbs_completo');
+
+it('recusa série reservada pela SEFAZ', function (int $serie) {
+    config(['nfe.serie' => $serie]);
+
+    $this->seed(EmitenteSeeder::class);
+})->with([0, 890, 900])->throws(InvalidArgumentException::class);
