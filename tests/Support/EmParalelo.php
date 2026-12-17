@@ -31,9 +31,9 @@ final class EmParalelo
             }
 
             if ($pid === 0) {
-                time_sleep_until($largada);
-
+                // Tudo dentro do try: um erro que escapasse faria o filho rodar o resto da suíte.
                 try {
+                    usleep((int) max(0, ($largada - microtime(true)) * 1_000_000));
                     $resultado = ['ok' => $tarefa($i)];
                 } catch (Throwable $erro) {
                     $resultado = ['erro' => $erro->getMessage()];
