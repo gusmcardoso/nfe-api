@@ -36,7 +36,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => false, // XML e PDF saem só pelos endpoints autenticados
-            'throw' => false,
+            'throw' => true, // falha ao gravar vira erro, e o job tenta de novo
             'report' => false,
         ],
 
@@ -58,7 +58,7 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'throw' => true,
             'report' => false,
         ],
 

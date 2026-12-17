@@ -10,6 +10,7 @@ use App\Certificado\LocalCertificateStore;
 use App\Sefaz\FakeSefazGateway;
 use App\Sefaz\NfephpSefazGateway;
 use App\Sefaz\SefazGateway;
+use App\Webhooks\DestinoSeguro;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
             'homologacao' => $app->make(NfephpSefazGateway::class),
             default => throw new LogicException('SEFAZ deve ser "simulada" ou "homologacao".'),
         });
+
+        $this->app->bind(DestinoSeguro::class, fn () => new DestinoSeguro(config()->boolean('nfe.webhook_rede_interna')));
 
         // Quem fala com a SEFAZ de verdade usa sempre o certificado verdadeiro.
         $this->app->when(NfephpSefazGateway::class)

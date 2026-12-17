@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\NotaArquivoController;
 use App\Http\Controllers\NotaController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\RegraTributariaController;
@@ -18,5 +19,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
 
     Route::post('notas', [NotaController::class, 'store']);
     Route::get('notas/{nota}', [NotaController::class, 'show'])->name('notas.show')->whereUuid('nota');
+    Route::get('notas/{nota}/xml', [NotaArquivoController::class, 'xml'])->whereUuid('nota');
+    Route::get('notas/{nota}/danfe', [NotaArquivoController::class, 'danfe'])->whereUuid('nota');
     Route::put('notas/{nota}', [NotaController::class, 'update'])->whereUuid('nota');
 });

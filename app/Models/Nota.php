@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\EstadoNota;
+use App\Jobs\GerarDanfeJob;
+use App\Webhooks\AgendarWebhook;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -70,13 +72,19 @@ class Nota extends Model
         DB::transaction(function () use ($para, $dados): void {
             $de = $this->estado;
             $this->fill([...$dados, 'estado' => $para])->save();
-            $this->eventos()->create([
+            $evento = $this->eventos()->create([
                 'de' => $de,
                 'para' => $para,
                 'cstat' => $dados['cstat'] ?? null,
                 'motivo' => $dados['motivo'] ?? null,
                 'criado_em' => now(),
             ]);
+
+            AgendarWebhook::para($this, $evento);
+
+            if ($para === EstadoNota::Autorizada) {
+                GerarDanfeJob::dispatch($this->id);
+            }
         });
     }
 

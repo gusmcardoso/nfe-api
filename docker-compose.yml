@@ -36,7 +36,7 @@ services:
     # senão a fila entrega o mesmo job a outro worker com o primeiro ainda rodando.
     worker:
         <<: *php
-        command: php artisan queue:work redis --tries=3 --timeout=60 --sleep=1
+        command: php artisan queue:work redis --queue=default,webhooks --tries=3 --timeout=60 --sleep=1
         stop_signal: SIGTERM
         tmpfs: /tmp:uid=1000,mode=0700 # a sped-nfe grava a chave aqui para o cURL: só em memória
         stop_grace_period: 70s # tempo para terminar o job atual antes de parar

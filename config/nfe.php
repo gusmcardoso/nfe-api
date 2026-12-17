@@ -38,4 +38,7 @@ return [
     // Fuso da loja: define o dia da regra tributária e a data de emissão.
     'fuso' => env('NFE_FUSO', 'America/Araguaina'),
 
+    // Só para testar na própria máquina: libera http e endereços internos nos webhooks.
+    'webhook_rede_interna' => (bool) env('WEBHOOK_REDE_INTERNA', false),
+
 ];
