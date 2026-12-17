@@ -99,6 +99,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'connect_timeout' => 3, // segundos; sem isso, um banco mudo prende o PHP
         ],
 
         'sqlsrv' => [

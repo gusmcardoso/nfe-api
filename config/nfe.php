@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+
+    // Dados do emitente: vêm do .env porque o repositório é público.
+    'emitente' => [
+        'cnpj' => env('EMITENTE_CNPJ'),
+        'inscricao_estadual' => env('EMITENTE_IE'),
+        'razao_social' => env('EMITENTE_RAZAO_SOCIAL'),
+        'nome_fantasia' => env('EMITENTE_NOME_FANTASIA'),
+        'crt' => env('EMITENTE_CRT'),
+        'logradouro' => env('EMITENTE_LOGRADOURO'),
+        'numero' => env('EMITENTE_NUMERO'),
+        'complemento' => env('EMITENTE_COMPLEMENTO'),
+        'bairro' => env('EMITENTE_BAIRRO'),
+        'municipio' => env('EMITENTE_MUNICIPIO'),
+        'codigo_municipio' => env('EMITENTE_CODIGO_MUNICIPIO'),
+        'uf' => env('EMITENTE_UF'),
+        'cep' => env('EMITENTE_CEP'),
+        'telefone' => env('EMITENTE_TELEFONE'),
+    ],
+
+    // A série de testes deve ser diferente da usada pela loja.
+    'serie' => (int) env('NFE_SERIE', 900),
+
+];
