@@ -4,7 +4,7 @@ API em PHP e Laravel que emite NF-e pela SEFAZ, com fila, idempotência e recupe
 
 > **Só homologação.** As notas emitidas por este projeto não têm valor fiscal, e não existe configuração que mude isso.
 
-**Situação:** o fluxo completo funciona com a SEFAZ simulada. Falta autorizar a primeira nota no ambiente de homologação da SEFAZ.
+**Situação:** o fluxo completo funciona, e a primeira nota foi autorizada pela SEFAZ no ambiente de homologação em dezembro de 2026.
 
 ## O problema
 
