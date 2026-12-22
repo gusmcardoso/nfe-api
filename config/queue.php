@@ -71,7 +71,8 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            'block_for' => null,
+            // Segundos que o worker espera no Redis por um job. Vazio: só olha a fila a cada --sleep.
+            'block_for' => env('REDIS_QUEUE_BLOCK_FOR') ? (int) env('REDIS_QUEUE_BLOCK_FOR') : null,
             'after_commit' => false,
         ],
 
