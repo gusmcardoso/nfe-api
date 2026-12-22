@@ -13,6 +13,7 @@ x-laravel: &laravel
         APP_DEBUG: "false"
         WEBHOOK_REDE_INTERNA: "true"
         WEBHOOK_ENTREGA: ${MEDIR_MOTOR:-laravel}
+        REDIS_QUEUE_BLOCK_FOR: ${MEDIR_BLOCK_FOR:-}
     volumes:
         - .:/var/www/html
         - ${MEDIR_DADOS:-/tmp}:/dados
@@ -24,7 +25,7 @@ services:
         command:
             - sh
             - -c
-            - 'for i in $$(seq ${MEDIR_SIMULTANEAS:-1}); do php artisan queue:work redis --queue=webhooks --tries=3 --timeout=60 --sleep=1 & done; wait'
+            - 'for i in $$(seq ${MEDIR_SIMULTANEAS:-1}); do php artisan queue:work redis --queue=webhooks --tries=3 --timeout=60 --sleep=${MEDIR_SLEEP:-1} & done; wait'
 
     webhooks-hyperf:
         <<: *limites

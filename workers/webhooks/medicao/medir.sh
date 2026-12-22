@@ -3,6 +3,7 @@
 #   medir.sh curta      1 rodada, só com o destino de 500 ms: confere se tudo funciona
 #   medir.sh completa   3 rodadas com cada destino
 #   medir.sh curta "hyperf 2x100"      só um concorrente
+#   medir.sh bloqueio   como a completa, só com o Laravel esperando no Redis (block_for)
 #   medir.sh queda      derruba o worker no meio do trabalho e conta perdidos e repetidos
 # Precisa das imagens e dependências instaladas: bash docker/iniciar.sh e workers/webhooks/testar.sh
 set -euo pipefail
@@ -14,11 +15,14 @@ por_segundo=20
 case $modo in
     curta) rodadas=1 destinos=(500) janela=8 segundos_no_ritmo=8 ;;
     completa) rodadas=3 destinos=(50 500 2000) janela=15 segundos_no_ritmo=15 ;;
+    bloqueio) rodadas=3 destinos=(50 500 2000) janela=15 segundos_no_ritmo=15 ;;
     queda) ;;
-    *) echo "Use: medir.sh curta|completa|queda"; exit 1 ;;
+    *) echo "Use: medir.sh curta|completa|bloqueio|queda"; exit 1 ;;
 esac
 # "hyperf 2x100" são 2 processos com 100 corrotinas cada. No Laravel, cada entrega simultânea é um processo.
 concorrentes=("laravel 1" "laravel 10" "laravel 50" "hyperf 10" "hyperf 50" "hyperf 200" "hyperf 2x100")
+# "laravel+block" é acordado pelo Redis, como o HyperF. O "laravel" olha a fila a cada segundo.
+[[ $modo == bloqueio ]] && concorrentes=("laravel+block 10" "laravel+block 50")
 [[ -n ${2:-} ]] && concorrentes=("$2")
 
 MEDIR_DADOS=$(mktemp -d)
@@ -35,11 +39,12 @@ trap encerrar EXIT
 
 subir() { # motor, simultâneas (ou processos x simultâneas)
     local esperados vivos
-    export MEDIR_MOTOR=$1 MEDIR_PROCESSOS=1 MEDIR_POR_PROCESSO=${2#*x}
-    rotulo=$2
+    export MEDIR_MOTOR=${1%+block} MEDIR_PROCESSOS=1 MEDIR_POR_PROCESSO=${2#*x} MEDIR_BLOCK_FOR="" MEDIR_SLEEP=1
+    rotulo="$1,$2"
+    [[ $1 == *+block ]] && MEDIR_BLOCK_FOR=1 MEDIR_SLEEP=0
     [[ $2 == *x* ]] && MEDIR_PROCESSOS=${2%x*}
     export MEDIR_SIMULTANEAS=$((MEDIR_PROCESSOS * MEDIR_POR_PROCESSO)) # o total
-    if [[ $1 == laravel ]]; then
+    if [[ $MEDIR_MOTOR == laravel ]]; then
         servico=laravel esperados=$2
     else
         servico=webhooks-hyperf esperados=$MEDIR_PROCESSOS
@@ -94,7 +99,7 @@ rodada() { # ms, número
 
     no_worker 'touch /tmp/fim'
     wait "$medidor"
-    dc exec -T produtor php "$pasta/calcular.php" "$MEDIR_MOTOR" "$rotulo" "$ms" "$numero" "$inicio" "$fim" "$cpu" "$(no_worker 'cat /tmp/memoria')" | tee -a "$csv"
+    dc exec -T produtor php "$pasta/calcular.php" "${rotulo%,*}" "${rotulo#*,}" "$ms" "$numero" "$inicio" "$fim" "$cpu" "$(no_worker 'cat /tmp/memoria')" | tee -a "$csv"
 }
 
 queda() {
