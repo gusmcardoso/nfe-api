@@ -52,6 +52,28 @@ services:
         volumes:
             - .:/var/www/html
 
+    # Em construção: a entrega de webhooks em HyperF, para comparar com a do worker acima.
+    # Não sobe com os outros. Recebe só as variáveis que usa, e não o .env inteiro.
+    webhooks-hyperf:
+        image: nfe-api-webhooks:dev
+        build: ./workers/webhooks
+        profiles: ["hyperf"]
+        init: true
+        environment:
+            APP_KEY: ${APP_KEY:-}
+            DB_DATABASE: ${DB_DATABASE:-nfe}
+            DB_USERNAME: ${DB_USERNAME:-nfe}
+            DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+            WEBHOOK_REDE_INTERNA: ${WEBHOOK_REDE_INTERNA:-false}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        volumes:
+            - ./workers/webhooks:/srv/workers/webhooks
+            - ./app/Webhooks:/srv/app/Webhooks:ro # assinatura e proteção contra SSRF, as mesmas do Laravel
+
     postgres:
         image: postgres:18-alpine
         environment:
