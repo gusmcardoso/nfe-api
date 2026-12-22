@@ -79,6 +79,13 @@ jobs:
       - name: Pint, Larastan e Pest
         run: docker compose exec -T app composer qualidade
 
+      - name: Worker de webhooks em HyperF
+        run: |
+          docker compose --profile hyperf build webhooks-hyperf
+          docker compose --profile hyperf run --rm --no-deps -T webhooks-hyperf composer install --no-interaction --no-progress
+          docker compose --profile hyperf run --rm --no-deps -T webhooks-hyperf composer audit
+          bash workers/webhooks/testar.sh
+
       - name: A API responde pelo Nginx
         run: curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors http://localhost:8095/up
 

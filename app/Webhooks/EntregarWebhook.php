@@ -16,11 +16,6 @@ use Illuminate\Support\Str;
 /** Faz uma tentativa de entrega, registra o resultado e agenda a próxima, se precisar. */
 class EntregarWebhook
 {
-    public const MAXIMO = 5;
-
-    /** Espera depois de cada falha, em segundos: 10 s, 1 min, 5 min e 30 min. */
-    private const ESPERAS = [10, 60, 300, 1800];
-
     public function __construct(private readonly DestinoSeguro $destino) {}
 
     public function executar(string $id): void
@@ -93,16 +88,17 @@ class EntregarWebhook
             ]);
 
             $tentativas = $entrega->tentativas + 1;
+            $espera = Tentativas::espera($tentativas);
             $estado = match (true) {
                 $erro === null => EstadoEntrega::Entregue,
-                $tentativas >= self::MAXIMO => EstadoEntrega::Falhou,
+                $espera === null => EstadoEntrega::Falhou,
                 default => EstadoEntrega::Pendente,
             };
 
             $entrega->update([
                 'tentativas' => $tentativas,
                 'estado' => $estado,
-                'proxima_tentativa_em' => $estado === EstadoEntrega::Pendente ? now()->addSeconds(self::ESPERAS[$tentativas - 1]) : null,
+                'proxima_tentativa_em' => $estado === EstadoEntrega::Pendente ? now()->addSeconds((int) $espera) : null,
             ]);
         });
     }

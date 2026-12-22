@@ -23,9 +23,26 @@
             "Entrega\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Entrega\\Testes\\": "tests/"
+        }
+    },
+    "scripts": {
+        "analise": "phpstan analyse --memory-limit=512M",
+        "test": "@php tests/executar.php",
+        "qualidade": [
+            "@analise",
+            "@test"
+        ]
+    },
     "config": {
         "optimize-autoloader": true,
         "sort-packages": true
     },
-    "minimum-stability": "stable"
+    "minimum-stability": "stable",
+    "require-dev": {
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^13.5"
+    }
 }

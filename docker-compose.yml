@@ -52,19 +52,21 @@ services:
         volumes:
             - .:/var/www/html
 
-    # Em construção: a entrega de webhooks em HyperF, para comparar com a do worker acima.
+    # Entrega os webhooks no lugar do worker acima, se WEBHOOK_ENTREGA=hyperf.
     # Não sobe com os outros. Recebe só as variáveis que usa, e não o .env inteiro.
     webhooks-hyperf:
         image: nfe-api-webhooks:dev
         build: ./workers/webhooks
         profiles: ["hyperf"]
-        init: true
+        init: true # repassa o SIGTERM ao PHP
+        stop_grace_period: 30s # tempo para terminar as entregas em andamento
         environment:
             APP_KEY: ${APP_KEY:-}
             DB_DATABASE: ${DB_DATABASE:-nfe}
             DB_USERNAME: ${DB_USERNAME:-nfe}
             DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
             WEBHOOK_REDE_INTERNA: ${WEBHOOK_REDE_INTERNA:-false}
+            WEBHOOK_SIMULTANEAS: ${WEBHOOK_SIMULTANEAS:-50}
         depends_on:
             postgres:
                 condition: service_healthy

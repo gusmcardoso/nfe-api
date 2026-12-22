@@ -93,6 +93,7 @@ O header `Location` traz o endereço da nota. Alguns segundos depois ela está a
 | `app` | PHP-FPM: atende as requisições HTTP |
 | `worker` | Processa a fila; único com acesso ao certificado |
 | `agendador` | Recoloca na fila o que ficou parado |
+| `webhooks-hyperf` | Opcional: entrega os webhooks no lugar do `worker` |
 | `postgres` | Dados |
 | `redis` | Fila, cache e locks |
 
@@ -140,6 +141,18 @@ export function avisoValido(corpo: string, data: string, assinatura: string, seg
 }
 ```
 
+### Entrega pelo HyperF
+
+Um worker do Laravel espera uma entrega por vez. Como alternativa, [workers/webhooks](workers/webhooks) faz o mesmo trabalho em HyperF, com várias entregas ao mesmo tempo em um processo só. O padrão continua sendo o Laravel. Para trocar, ponha `WEBHOOK_ENTREGA=hyperf` no `.env` e rode:
+
+```bash
+docker compose --profile hyperf run --rm --no-deps webhooks-hyperf composer install
+docker compose --profile hyperf up -d
+docker compose restart worker agendador
+```
+
+### Avisos repetidos
+
 O mesmo aviso pode chegar duas vezes, por exemplo se a resposta se perder. O campo `id` não muda: guarde os que já tratou e ignore os repetidos.
 
 ## Decisões técnicas
@@ -149,6 +162,7 @@ O mesmo aviso pode chegar duas vezes, por exemplo se a resposta se perder. O cam
 3. [Resposta perdida: consultar antes de reenviar](docs/adr/0003-resposta-perdida.md)
 4. [Onde fica o certificado digital](docs/adr/0004-guarda-do-certificado.md)
 5. [Conferir o certificado do servidor da SEFAZ](docs/adr/0005-conferir-o-servidor-da-sefaz.md)
+6. [Entrega de webhooks em HyperF](docs/adr/0006-entrega-de-webhooks-em-hyperf.md)
 
 ## Qualidade
 
@@ -157,6 +171,8 @@ docker compose exec app composer qualidade
 ```
 
 Roda o Pint (formatação), o Larastan (tipos, nível 6) e o Pest (testes). Para corrigir a formatação, use `composer formatar`.
+
+O worker em HyperF tem os próprios testes, contra Postgres, Redis e um servidor HTTP de verdade: `bash workers/webhooks/testar.sh`.
 
 Os testes usam o banco `nfe_testes`, separado do de desenvolvimento, e nunca falam com a SEFAZ. Os de concorrência abrem 8 processos contra o Postgres, para provar que o lock da numeração funciona.
 
