@@ -30,7 +30,12 @@ services:
         <<: *limites
         environment:
             WEBHOOK_REDE_INTERNA: "true"
-            WEBHOOK_SIMULTANEAS: ${MEDIR_SIMULTANEAS:-10}
+            WEBHOOK_SIMULTANEAS: ${MEDIR_POR_PROCESSO:-10}
+        # Um segundo entre eles: ao subir, cada um regrava o mesmo cache em runtime/.
+        command:
+            - sh
+            - -c
+            - 'for i in $$(seq ${MEDIR_PROCESSOS:-1}); do php bin/hyperf.php webhooks:consumir & sleep 1; done; wait'
 
     produtor:
         <<: *laravel

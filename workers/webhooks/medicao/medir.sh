@@ -2,6 +2,7 @@
 # Compara a entrega de webhooks do Laravel com a do HyperF.
 #   medir.sh curta      1 rodada, só com o destino de 500 ms: confere se tudo funciona
 #   medir.sh completa   3 rodadas com cada destino
+#   medir.sh curta "hyperf 2x100"      só um concorrente
 #   medir.sh queda      derruba o worker no meio do trabalho e conta perdidos e repetidos
 # Precisa das imagens e dependências instaladas: bash docker/iniciar.sh e workers/webhooks/testar.sh
 set -euo pipefail
@@ -16,7 +17,9 @@ case $modo in
     queda) ;;
     *) echo "Use: medir.sh curta|completa|queda"; exit 1 ;;
 esac
-concorrentes=("laravel 1" "laravel 10" "laravel 50" "hyperf 10" "hyperf 50" "hyperf 200")
+# "hyperf 2x100" são 2 processos com 100 corrotinas cada. No Laravel, cada entrega simultânea é um processo.
+concorrentes=("laravel 1" "laravel 10" "laravel 50" "hyperf 10" "hyperf 50" "hyperf 200" "hyperf 2x100")
+[[ -n ${2:-} ]] && concorrentes=("$2")
 
 MEDIR_DADOS=$(mktemp -d)
 chmod 777 "$MEDIR_DADOS"
@@ -30,16 +33,29 @@ no_worker() { dc exec -T "$servico" sh -c "$1"; }
 encerrar() { dc down -v -t 1 >/dev/null 2>&1 || true; rm -rf "$MEDIR_DADOS"; }
 trap encerrar EXIT
 
-subir() { # motor, simultâneas
-    export MEDIR_MOTOR=$1 MEDIR_SIMULTANEAS=$2
-    [[ $1 == laravel ]] && servico=laravel || servico=webhooks-hyperf
+subir() { # motor, simultâneas (ou processos x simultâneas)
+    local esperados vivos
+    export MEDIR_MOTOR=$1 MEDIR_PROCESSOS=1 MEDIR_POR_PROCESSO=${2#*x}
+    rotulo=$2
+    [[ $2 == *x* ]] && MEDIR_PROCESSOS=${2%x*}
+    export MEDIR_SIMULTANEAS=$((MEDIR_PROCESSOS * MEDIR_POR_PROCESSO)) # o total
+    if [[ $1 == laravel ]]; then
+        servico=laravel esperados=$2
+    else
+        servico=webhooks-hyperf esperados=$MEDIR_PROCESSOS
+    fi
     limpar_fila
     dc up -d --no-deps --force-recreate "$servico"
     # Aquecimento: todos os workers no ar, com conexões abertas e classes carregadas.
     produtor preparar $((MEDIR_SIMULTANEAS * 5 + 20)) 20
     produtor encher >/dev/null
-    for _ in $(seq 120); do [[ $(produtor pendentes) == 0 ]] && return; sleep 0.5; done
-    echo "O worker $1 $2 não terminou o aquecimento." >&2
+    for _ in $(seq 120); do
+        # Um processo que morreu ao subir deixaria a medição errada sem ninguém notar.
+        vivos=$(no_worker 'grep -l "^php" /proc/[0-9]*/cmdline 2>/dev/null | wc -l')
+        [[ $vivos == "$esperados" && $(produtor pendentes) == 0 ]] && return
+        sleep 0.5
+    done
+    echo "O worker $1 $2 não terminou o aquecimento: $vivos de $esperados processos no ar." >&2
     dc logs --tail 20 "$servico" >&2
     exit 1
 }
@@ -78,7 +94,7 @@ rodada() { # ms, número
 
     no_worker 'touch /tmp/fim'
     wait "$medidor"
-    dc exec -T produtor php "$pasta/calcular.php" "$MEDIR_MOTOR" "$MEDIR_SIMULTANEAS" "$ms" "$numero" "$inicio" "$fim" "$cpu" "$(no_worker 'cat /tmp/memoria')" | tee -a "$csv"
+    dc exec -T produtor php "$pasta/calcular.php" "$MEDIR_MOTOR" "$rotulo" "$ms" "$numero" "$inicio" "$fim" "$cpu" "$(no_worker 'cat /tmp/memoria')" | tee -a "$csv"
 }
 
 queda() {
