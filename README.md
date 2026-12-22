@@ -201,7 +201,7 @@ docker compose exec worker php artisan sefaz:status
 
 <div align="center">
 
-Desenvolvido por **Gustavo Martins** · Analista de Sistemas · Fullstack & DevOps
+Desenvolvido por **Gustavo Martins** · Desenvolvedor Backend PHP
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/gustavomartinsc)
 [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/gusmcardoso)
