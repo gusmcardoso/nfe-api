@@ -151,6 +151,21 @@ docker compose --profile hyperf up -d
 docker compose restart worker agendador
 ```
 
+### Laravel e HyperF, medidos
+
+Mesmo limite de 2 CPUs e 3 GB para cada um, 50 entregas simultâneas e um destino que responde em 500 ms:
+
+| | Laravel | HyperF |
+|---|---|---|
+| Entregas por segundo | 96 | 97 |
+| Memória | 2043 MB | 26 MB |
+| CPU por entrega | 9,8 ms | 4,5 ms |
+| Espera na fila, p99 | 20 ms | 8 ms |
+
+A vazão empata, e a diferença é a memória. A espera também parecia muito pior no Laravel, até o worker passar a esperar no Redis (`block_for`) em vez de dormir entre as consultas. Para o volume de uma loja, o Laravel basta, e ele continua sendo o padrão.
+
+O [comparativo completo](docs/comparativo-laravel-hyperf.md) traz a máquina, o método, todos os cenários e quando não usar o HyperF.
+
 ### Avisos repetidos
 
 O mesmo aviso pode chegar duas vezes, por exemplo se a resposta se perder. O campo `id` não muda: guarde os que já tratou e ignore os repetidos.
@@ -208,7 +223,7 @@ docker compose exec worker php artisan sefaz:status
 - [x] Emissão pela fila, com a primeira nota autorizada em homologação
 - [x] XML, DANFE e webhook
 - [x] Versão 1.0
-- [ ] Entrega de webhooks em HyperF, comparada com a do Laravel
+- [x] Entrega de webhooks em HyperF, comparada com a do Laravel
 - [ ] AWS com Terraform, cancelamento e carta de correção
 
 <br>

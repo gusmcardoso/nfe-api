@@ -1,6 +1,6 @@
 # 6. Entrega de webhooks em HyperF
 
-**Contexto.** Entregar um webhook é quase só esperar o servidor do cliente. Cada worker do Laravel espera uma entrega por vez, então um destino lento segura os outros. O HyperF atende várias no mesmo processo, com corrotinas. Falta medir se o ganho paga um segundo serviço.
+**Contexto.** Entregar um webhook é quase só esperar o servidor do cliente. Cada worker do Laravel espera uma entrega por vez, então um destino lento segura os outros. O HyperF atende várias no mesmo processo, com corrotinas.
 
 **Decisão.** A emissão continua no Laravel. `WEBHOOK_ENTREGA` escolhe quem entrega, e o padrão é `laravel`.
 
@@ -14,5 +14,7 @@
 - O worker em HyperF recebe a `APP_KEY`, porque o segredo do webhook está cifrado com ela. São dois serviços a proteger, e trocar a chave exige reiniciar os dois.
 - Os dois serviços escrevem nas mesmas tabelas. Uma migration que mude `webhook_entregas` ou `webhook_tentativas` precisa considerar ambos.
 - Como antes, o aviso pode chegar duas vezes, se o worker cair entre o envio e a gravação. Quem recebe ignora o `id` repetido.
+
+**Medição.** Com a mesma concorrência, a vazão empata e o HyperF usa muito menos memória. No volume de uma loja, isso não paga um segundo serviço, e por isso o padrão continua sendo o Laravel. Os números estão no [comparativo](../comparativo-laravel-hyperf.md).
 
 **Alternativa descartada.** Fazer o HyperF ler a fila do Laravel evitaria a segunda fila, mas o job é um objeto PHP serializado, com classes do Laravel dentro. O contrato ficaria preso à versão do framework.
