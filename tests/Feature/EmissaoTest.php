@@ -169,17 +169,21 @@ it('só corrige nota rejeitada, e só a própria', function () {
 
 // ---- Falhas de comunicação ---------------------------------------------------------------
 
-// TODO (Gustavo): este é o teste mais importante do projeto, e é seu.
-//
-// Cenário: a SEFAZ autoriza a nota, mas a resposta se perde no caminho.
-// 1. sefaz()->autorizarEPerderResposta() programa o próximo envio.
-// 2. Crie a nota com notaPendente() e chame passo($nota): ela é assinada.
-// 3. passo($nota) de novo: envia e perde a resposta. Em que estado ela deve ficar?
-// 4. passo($nota) mais uma vez: consulta pela chave. E agora?
-// 5. No fim, confira: autorizada, um envio só (sefaz()->enviados) e uma consulta (sefaz()->consultas).
-//
-// Pergunta de entrevista: o que aconteceria se, no passo 4, o serviço reenviasse em vez de consultar?
-it('recupera a nota autorizada cuja resposta se perdeu, sem enviar de novo')->todo();
+// O caso que deu origem ao projeto: reenviar aqui poderia gerar duas notas para a mesma venda.
+it('recupera a nota autorizada cuja resposta se perdeu, sem enviar de novo', function () {
+    sefaz()->autorizarEPerderResposta();
+    $nota = passo(notaPendente());
+    $chave = $nota->chave;
+
+    expect(passo($nota)->estado)->toBe(EstadoNota::Incerta); // enviou, e a resposta não voltou
+
+    expect(passo($nota)) // consultou pela chave
+        ->estado->toBe(EstadoNota::Autorizada)
+        ->chave->toBe($chave)
+        ->protocolo->not->toBeNull()
+        ->and(sefaz()->enviados)->toHaveCount(1)
+        ->and(sefaz()->consultas)->toBe(1);
+});
 
 it('reenvia exatamente o mesmo XML quando a SEFAZ nunca recebeu a nota', function () {
     sefaz()->cairAntesDeChegar();

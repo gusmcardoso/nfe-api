@@ -6,14 +6,6 @@ use App\Models\ClienteApi;
 use App\Models\Produto;
 use Laravel\Sanctum\Sanctum;
 
-// TODO (Gustavo): estes testes são seus. O primeiro está pronto, como modelo.
-//
-// Dicas:
-// - Produto::factory()->create() grava um produto; ->raw() devolve só os dados, sem gravar.
-//   Na ->raw(), a regra_tributaria_id já vem criada.
-// - Troque o ->todo() por uma função e rode com: php artisan test --filter=Produto
-// - Depois de passar, quebre a regra em ProdutoRequest e veja o teste falhar.
-
 beforeEach(fn () => Sanctum::actingAs(ClienteApi::factory()->create()));
 
 it('mostra um produto', function () {
@@ -24,17 +16,62 @@ it('mostra um produto', function () {
         ->assertJsonPath('data.preco_centavos', 8990);
 });
 
-// Espere 201, o header Location e o produto no banco (assertDatabaseHas).
-it('cria um produto')->todo();
+it('cria um produto', function () {
+    $dados = Produto::factory()->raw(['codigo' => 'RACAO-25', 'preco_centavos' => 8990]);
 
-// Dois produtos com o mesmo código: o segundo recebe 422 com erro em "codigo".
-it('recusa código repetido')->todo();
+    $resposta = $this->postJson('/api/v1/produtos', $dados)
+        ->assertCreated()
+        ->assertJsonPath('data.codigo', 'RACAO-25');
 
-// Um PUT com o próprio código não pode cair na regra de código repetido.
-it('atualiza um produto mantendo o código')->todo();
+    $resposta->assertHeader('Location', "/api/v1/produtos/{$resposta->json('data.id')}");
+    $this->assertDatabaseHas('produtos', $dados);
+});
 
-// Use ->with([...]) com vários NCM: vazio, com 7 dígitos, com pontos, com letras.
-it('recusa NCM inválido')->todo();
+it('recusa código repetido', function () {
+    Produto::factory()->create(['codigo' => 'RACAO-25']);
 
-// 19.90, "1990", 0 e negativo. Por que o preço é inteiro, e não decimal?
-it('recusa preço que não seja um inteiro positivo em centavos')->todo();
+    $this->postJson('/api/v1/produtos', Produto::factory()->raw(['codigo' => 'RACAO-25']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('codigo');
+
+    $this->assertDatabaseCount('produtos', 1);
+});
+
+it('atualiza um produto mantendo o código', function () {
+    $produto = Produto::factory()->create(['codigo' => 'RACAO-25', 'preco_centavos' => 8990]);
+    $dados = Produto::factory()->raw(['codigo' => 'RACAO-25', 'preco_centavos' => 9490]);
+
+    $this->putJson("/api/v1/produtos/{$produto->id}", $dados)
+        ->assertOk()
+        ->assertJsonPath('data.preco_centavos', 9490);
+
+    expect($produto->refresh()->preco_centavos)->toBe(9490);
+});
+
+it('recusa NCM inválido', function (string $ncm) {
+    $this->postJson('/api/v1/produtos', Produto::factory()->raw(['ncm' => $ncm]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('ncm');
+
+    $this->assertDatabaseCount('produtos', 0);
+})->with([
+    'vazio' => [''],
+    'com 7 dígitos' => ['2309901'],
+    'com 9 dígitos' => ['230990100'],
+    'com pontos' => ['2309.90.10'],
+    'com letras' => ['2309901A'],
+]);
+
+// Centavos em inteiro: 0.1 + 0.2 não dá 0.3 em float, e numa nota a soma tem de fechar.
+it('recusa preço que não seja um inteiro positivo em centavos', function (mixed $preco) {
+    $this->postJson('/api/v1/produtos', Produto::factory()->raw(['preco_centavos' => $preco]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('preco_centavos');
+
+    $this->assertDatabaseCount('produtos', 0);
+})->with([
+    'decimal' => [19.90],
+    'texto' => ['1990'],
+    'zero' => [0],
+    'negativo' => [-1990],
+]);
