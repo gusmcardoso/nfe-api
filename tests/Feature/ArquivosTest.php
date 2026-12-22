@@ -6,6 +6,7 @@ use App\Enums\EstadoNota;
 use App\Jobs\GerarDanfeJob;
 use App\Models\ClienteApi;
 use App\Nfe\Danfe;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -29,6 +30,18 @@ it('entrega o XML autorizado e o PDF', function () {
         ->and($pdf->getContent())->toStartWith('%PDF');
 });
 
+it('imprime no PDF a hora do emitente, sem trocar o fuso do PHP', function () {
+    passo(passo($this->nota));
+    $this->travelBack(); // a biblioteca usa o relógio de verdade
+    app(Danfe::class)->gerar($this->nota);
+
+    preg_match('/Impresso em (\S+) as ([\d:]+)/', textoDoPdf((string) app(Danfe::class)->ler($this->nota)), $achado);
+    $impresso = CarbonImmutable::createFromFormat('d/m/Y H:i:s', "{$achado[1]} {$achado[2]}", 'America/Araguaina');
+
+    expect(abs($impresso->diffInSeconds(now())))->toBeLessThan(60)
+        ->and(date_default_timezone_get())->toBe('UTC');
+});
+
 it('responde 409 antes da autorização', function (string $arquivo) {
     $this->get("/api/v1/notas/{$this->nota->id}/{$arquivo}")->assertConflict();
 })->with(['xml', 'danfe']);
@@ -48,3 +61,11 @@ it('não entrega arquivo de nota de outro cliente', function (string $arquivo) {
 
     $this->get("/api/v1/notas/{$this->nota->id}/{$arquivo}")->assertNotFound();
 })->with(['xml', 'danfe']);
+
+/** O texto das páginas, que o PDF guarda comprimido. */
+function textoDoPdf(string $pdf): string
+{
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $partes);
+
+    return implode("\n", array_map(fn (string $parte) => (string) @gzuncompress($parte), $partes[1]));
+}
