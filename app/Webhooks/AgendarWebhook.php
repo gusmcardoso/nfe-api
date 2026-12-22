@@ -7,14 +7,13 @@ namespace App\Webhooks;
 use App\Enums\EstadoEntrega;
 use App\Enums\EstadoNota;
 use App\Http\Resources\NotaResource;
-use App\Jobs\EntregarWebhookJob;
 use App\Models\Nota;
 use App\Models\NotaEvento;
 use App\Models\WebhookEntrega;
 
 /**
  * Registra o aviso na mesma transação que muda o estado da nota: ou os dois existem, ou nenhum.
- * Se o job se perder, a entrega continua no banco e é recuperada.
+ * Se a mensagem da fila se perder, a entrega continua no banco e é recuperada.
  */
 class AgendarWebhook
 {
@@ -38,6 +37,6 @@ class AgendarWebhook
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ]);
 
-        EntregarWebhookJob::dispatch($entrega->id);
+        EnfileirarWebhook::para($entrega->id);
     }
 }

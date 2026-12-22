@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Webhooks\EnfileirarWebhook;
 use App\Webhooks\EntregarWebhook;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -28,6 +29,13 @@ class EntregarWebhookJob implements ShouldQueue
 
     public function handle(EntregarWebhook $entregar): void
     {
+        // Ficou na fila de antes da troca para o HyperF: repassa, para só um deles entregar.
+        if (config('nfe.webhook_entrega') === 'hyperf') {
+            EnfileirarWebhook::para($this->entregaId);
+
+            return;
+        }
+
         $entregar->executar($this->entregaId);
     }
 }

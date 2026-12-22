@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\EstadoEntrega;
-use App\Jobs\EntregarWebhookJob;
 use App\Models\WebhookEntrega;
+use App\Webhooks\EnfileirarWebhook;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -30,7 +30,7 @@ class ReenviarWebhooks extends Command
             ->limit(200)
             ->pluck('id');
 
-        $ids->each(fn (string $id) => EntregarWebhookJob::dispatch($id));
+        $ids->each(fn (string $id) => EnfileirarWebhook::para($id));
         $this->info("Entregas recolocadas na fila: {$ids->count()}.");
 
         return self::SUCCESS;
