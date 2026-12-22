@@ -54,7 +54,7 @@ stateDiagram-v2
 
 ## Como rodar
 
-Precisa só de Docker, em Linux ou WSL. Não precisa de certificado: a SEFAZ simulada vem ligada.
+Precisa só de Docker, em Linux ou WSL. Não precisa de certificado: a SEFAZ simulada vem ligada. A primeira vez leva alguns minutos, porque compila a imagem do PHP.
 
 ```bash
 git clone https://github.com/gusmcardoso/nfe-api.git && cd nfe-api
@@ -191,7 +191,7 @@ docker compose exec worker php artisan sefaz:status
 - [x] Cadastros: emitente, produto e regra tributária
 - [x] Emissão pela fila, com a primeira nota autorizada em homologação
 - [x] XML, DANFE e webhook
-- [ ] Versão 1.0
+- [x] Versão 1.0
 - [ ] Entrega de webhooks em HyperF, comparada com a do Laravel
 - [ ] AWS com Terraform, cancelamento e carta de correção
 
